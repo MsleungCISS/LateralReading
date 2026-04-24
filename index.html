@@ -1,0 +1,822 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lateral Reading Protocol</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #0f172a; --s1: #1e293b; --s2: #334155; --bdr: #475569;
+  --txt: #e2e8f0; --mut: #94a3b8; --dim: #64748b;
+  --accent: #6366f1; --green: #22c55e; --red: #ef4444; --amber: #f59e0b;
+  --cyan: #06b6d4; --pink: #ec4899; --orange: #f97316; --teal: #14b8a6;
+  --step0: #6366f1; --step1: #f43f5e; --step2: #f59e0b; --step3: #06b6d4; --step4: #a855f7; --step5: #22c55e;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { font-family: 'Inter', -apple-system, sans-serif; background: var(--bg); color: var(--txt); min-height: 100vh; line-height: 1.6; }
+::selection { background: rgba(99,102,241,.3); }
+button { font-family: inherit; cursor: pointer; border: none; outline: none; transition: all .18s; }
+input, textarea, select { font-family: inherit; outline: none; }
+textarea { resize: vertical; }
+
+/* LAYOUT */
+.app { max-width: 720px; margin: 0 auto; padding: 24px 16px 80px; }
+
+/* PROGRESS BAR */
+.progress-wrap { margin-bottom: 28px; position: sticky; top: 0; z-index: 50; background: var(--bg); padding: 16px 0 8px; }
+.progress-steps { display: flex; gap: 4px; margin-bottom: 8px; }
+.prog-dot { flex: 1; height: 6px; border-radius: 3px; background: var(--s2); transition: background .4s; }
+.prog-dot.done { background: var(--green); }
+.prog-dot.active { background: var(--accent); animation: pulse 1.5s infinite; }
+@keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: .6; } }
+.prog-label { font-size: 11px; font-weight: 700; color: var(--dim); text-align: center; letter-spacing: .5px; }
+
+/* STEP CONTAINER */
+.step { display: none; animation: fadeIn .35s ease; }
+.step.active { display: block; }
+@keyframes fadeIn { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
+
+/* STEP HEADER */
+.step-badge { display: inline-block; font-size: 10px; font-weight: 800; letter-spacing: 1.8px; text-transform: uppercase; padding: 5px 14px; border-radius: 20px; margin-bottom: 12px; color: #fff; }
+.step-title { font-size: 28px; font-weight: 900; letter-spacing: -.4px; margin-bottom: 6px; line-height: 1.2; }
+.step-subtitle { font-size: 14px; color: var(--mut); margin-bottom: 24px; line-height: 1.6; }
+
+/* CARDS */
+.card { background: var(--s1); border: 1px solid var(--bdr); border-radius: 14px; padding: 20px; margin-bottom: 16px; }
+.card-label { font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 1.2px; color: var(--dim); margin-bottom: 10px; }
+.card-body { font-size: 14px; color: var(--mut); line-height: 1.7; }
+.card-body strong { color: var(--txt); }
+
+/* TIP BOX */
+.tip { background: rgba(99,102,241,.08); border: 1px solid rgba(99,102,241,.2); border-radius: 12px; padding: 16px 18px; margin-bottom: 16px; font-size: 13px; color: var(--mut); line-height: 1.7; display: flex; gap: 10px; }
+.tip-icon { font-size: 20px; flex-shrink: 0; margin-top: 1px; }
+.tip-text strong { color: var(--accent); }
+
+.warn-tip { background: rgba(239,68,68,.06); border-color: rgba(239,68,68,.2); }
+.warn-tip .tip-text strong { color: var(--red); }
+
+.green-tip { background: rgba(34,197,94,.06); border-color: rgba(34,197,94,.2); }
+.green-tip .tip-text strong { color: var(--green); }
+
+/* FORM */
+.field { margin-bottom: 16px; }
+.field-label { font-size: 13px; font-weight: 700; margin-bottom: 6px; display: flex; align-items: center; gap: 6px; }
+.field-label .req { color: var(--red); }
+.field-hint { font-size: 11px; color: var(--dim); margin-bottom: 6px; font-style: italic; }
+.text-input { width: 100%; padding: 12px 16px; background: var(--bg); border: 2px solid var(--bdr); border-radius: 10px; color: var(--txt); font-size: 14px; transition: border-color .2s; }
+.text-input:focus { border-color: var(--accent); }
+.text-input::placeholder { color: var(--dim); }
+textarea.text-input { min-height: 80px; }
+
+/* CHECKLIST */
+.checklist { display: flex; flex-direction: column; gap: 8px; margin-bottom: 16px; }
+.check-item { display: flex; align-items: flex-start; gap: 10px; padding: 12px 14px; background: var(--bg); border: 2px solid var(--bdr); border-radius: 10px; cursor: pointer; transition: all .15s; user-select: none; }
+.check-item:hover { border-color: var(--dim); }
+.check-item.checked { border-color: var(--green); background: rgba(34,197,94,.05); }
+.check-box { width: 22px; height: 22px; border-radius: 6px; border: 2px solid var(--bdr); flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-size: 14px; margin-top: 1px; transition: all .15s; background: var(--s2); }
+.check-item.checked .check-box { background: var(--green); border-color: var(--green); color: #fff; }
+.check-text { font-size: 13px; font-weight: 600; line-height: 1.5; }
+.check-sub { font-size: 12px; color: var(--dim); font-weight: 400; }
+
+/* RATING SCALE */
+.rating-row { display: flex; gap: 6px; margin-bottom: 16px; flex-wrap: wrap; }
+.rating-btn { padding: 10px 16px; border-radius: 10px; font-size: 13px; font-weight: 700; background: var(--s2); border: 2px solid var(--bdr); color: var(--mut); min-width: 48px; text-align: center; transition: all .15s; }
+.rating-btn:hover { border-color: var(--dim); color: var(--txt); }
+.rating-btn.sel { color: #fff; }
+.rating-labels { display: flex; justify-content: space-between; font-size: 11px; color: var(--dim); margin-top: -8px; margin-bottom: 16px; padding: 0 4px; }
+
+/* METAPHOR / VISUAL */
+.visual-box { text-align: center; padding: 28px 16px; margin-bottom: 20px; }
+.visual-emoji { font-size: 56px; margin-bottom: 10px; display: block; }
+.visual-caption { font-size: 13px; color: var(--mut); line-height: 1.6; max-width: 440px; margin: 0 auto; }
+
+/* COMPARISON */
+.compare-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 20px; }
+@media(max-width: 520px) { .compare-grid { grid-template-columns: 1fr; } }
+.compare-card { padding: 18px; border-radius: 12px; text-align: center; }
+.compare-card h4 { font-size: 14px; font-weight: 800; margin-bottom: 6px; }
+.compare-card p { font-size: 12px; line-height: 1.6; }
+.compare-x { background: rgba(239,68,68,.08); border: 1px solid rgba(239,68,68,.2); }
+.compare-x h4 { color: var(--red); }
+.compare-x p { color: rgba(239,68,68,.6); }
+.compare-ok { background: rgba(34,197,94,.08); border: 1px solid rgba(34,197,94,.2); }
+.compare-ok h4 { color: var(--green); }
+.compare-ok p { color: rgba(34,197,94,.6); }
+
+/* BUTTONS */
+.btn-row { display: flex; gap: 10px; margin-top: 24px; flex-wrap: wrap; }
+.btn { padding: 14px 28px; border-radius: 12px; font-size: 15px; font-weight: 800; display: inline-flex; align-items: center; gap: 8px; letter-spacing: -.2px; }
+.btn-next { background: var(--accent); color: #fff; }
+.btn-next:hover { background: #4f46e5; transform: translateY(-1px); box-shadow: 0 4px 16px rgba(99,102,241,.3); }
+.btn-next:disabled { opacity: .35; cursor: not-allowed; transform: none; box-shadow: none; }
+.btn-back { background: var(--s2); color: var(--mut); border: 1px solid var(--bdr); }
+.btn-back:hover { background: var(--bdr); color: var(--txt); }
+.btn-green { background: var(--green); color: #fff; }
+.btn-green:hover { background: #16a34a; }
+.btn-outline { background: none; color: var(--mut); border: 1px solid var(--bdr); }
+.btn-outline:hover { background: var(--s2); color: var(--txt); }
+.btn-sm { padding: 10px 18px; font-size: 13px; border-radius: 8px; }
+
+/* SEARCH PROMPT */
+.search-prompt { background: var(--bg); border: 2px dashed var(--bdr); border-radius: 12px; padding: 18px; text-align: center; margin-bottom: 16px; }
+.search-prompt p { font-size: 13px; color: var(--mut); margin-bottom: 10px; }
+.search-example { font-family: 'Courier New', monospace; font-size: 13px; background: var(--s2); color: var(--cyan); padding: 8px 14px; border-radius: 8px; display: inline-block; user-select: all; letter-spacing: .2px; word-break: break-all; }
+.search-prompt .small { font-size: 11px; color: var(--dim); margin-top: 8px; }
+
+/* VERDICT SELECTOR */
+.verdict-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 16px; }
+@media(max-width: 420px) { .verdict-grid { grid-template-columns: 1fr; } }
+.verdict-card { padding: 16px; border-radius: 12px; border: 2px solid var(--bdr); background: var(--s1); cursor: pointer; text-align: center; transition: all .15s; }
+.verdict-card:hover { border-color: var(--dim); }
+.verdict-card.sel { box-shadow: 0 0 0 3px rgba(99,102,241,.2); }
+.verdict-emoji { font-size: 32px; display: block; margin-bottom: 6px; }
+.verdict-label { font-size: 13px; font-weight: 800; }
+.verdict-desc { font-size: 11px; color: var(--dim); margin-top: 3px; }
+
+/* SUMMARY */
+.summary-box { background: var(--s1); border: 1px solid var(--bdr); border-radius: 14px; padding: 24px; margin-bottom: 20px; }
+.summary-row { display: flex; gap: 10px; margin-bottom: 12px; font-size: 13px; }
+.summary-label { font-weight: 800; color: var(--dim); min-width: 100px; flex-shrink: 0; text-transform: uppercase; font-size: 10px; letter-spacing: .8px; padding-top: 2px; }
+.summary-val { color: var(--txt); font-weight: 500; line-height: 1.6; }
+.summary-val .tag { display: inline-block; padding: 3px 10px; border-radius: 6px; font-size: 11px; font-weight: 800; }
+
+/* TOAST */
+.toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%) translateY(80px); padding: 12px 28px; border-radius: 10px; font-size: 14px; font-weight: 600; z-index: 300; transition: transform .35s ease; pointer-events: none; box-shadow: 0 6px 20px rgba(0,0,0,.4); white-space: nowrap; max-width: 90vw; color: #fff; }
+.toast.show { transform: translateX(-50%) translateY(0); }
+.toast.ok { background: #166534; }
+.toast.warn { background: #92400e; }
+
+/* NUMBER STEP CIRCLES */
+.step-num-row { display: flex; align-items: center; gap: 14px; margin-bottom: 18px; }
+.step-circle { width: 44px; height: 44px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 20px; font-weight: 900; color: #fff; flex-shrink: 0; }
+
+/* SCROLLBAR */
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--s2); border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: var(--bdr); }
+</style>
+</head>
+<body>
+
+<div class="app" id="app">
+  <!-- PROGRESS -->
+  <div class="progress-wrap">
+    <div class="progress-steps" id="progSteps"></div>
+    <div class="prog-label" id="progLabel"></div>
+  </div>
+
+  <!-- STEP 0: INTRO -->
+  <div class="step active" data-step="0">
+    <div class="visual-box">
+      <span class="visual-emoji">🔍</span>
+      <div style="font-size:26px;font-weight:900;margin-bottom:8px;">Lateral Reading Protocol</div>
+      <div class="visual-caption">A step-by-step guide to fact-checking like a real journalist. Don't get fooled — read <em>sideways</em>, not just down.</div>
+    </div>
+
+    <div class="compare-grid">
+      <div class="compare-card compare-x">
+        <h4>❌ Vertical Reading</h4>
+        <p>Staying on one page, reading every word, checking the "About Us" section, and hoping the site is telling the truth about itself.</p>
+      </div>
+      <div class="compare-card compare-ok">
+        <h4>✅ Lateral Reading</h4>
+        <p>Leaving the page, opening new tabs, and checking what <strong>other sources</strong> say about the site, the author, and the claims.</p>
+      </div>
+    </div>
+
+    <div class="tip">
+      <div class="tip-icon">💡</div>
+      <div class="tip-text"><strong>Why does this matter?</strong> Professional fact-checkers at places like Stanford, the Washington Post, and Snopes almost never judge a website by reading it deeply. Instead, they immediately open new tabs and search for what others say about the source. This is called <strong>lateral reading</strong> — and you're about to learn how to do it.</div>
+    </div>
+
+    <div class="card">
+      <div class="card-label">How this works</div>
+      <div class="card-body">
+        You'll follow 4 steps — known as <strong>SIFT</strong> — to evaluate a source you've found online. At each step, you'll answer questions and record what you discover. At the end, you'll have a complete fact-check you can turn in or share.<br><br>
+        <strong>S</strong> — Stop<br>
+        <strong>I</strong> — Investigate the source<br>
+        <strong>F</strong> — Find better coverage<br>
+        <strong>T</strong> — Trace claims to the original
+      </div>
+    </div>
+
+    <div class="btn-row" style="justify-content:center;">
+      <button class="btn btn-next" onclick="goStep(1)">Let's Get Started →</button>
+    </div>
+  </div>
+
+  <!-- STEP 1: STOP -->
+  <div class="step" data-step="1">
+    <div class="step-num-row">
+      <div class="step-circle" style="background:var(--step1);">S</div>
+      <div>
+        <div class="step-badge" style="background:var(--step1);">Step 1 of 4</div>
+        <div class="step-title">🛑 Stop</div>
+      </div>
+    </div>
+    <div class="step-subtitle">Before you read any further, pause and ask: <em>Do I know anything about this source?</em> If not, don't waste time reading the whole thing yet. First, figure out what you're dealing with.</div>
+
+    <div class="tip warn-tip">
+      <div class="tip-icon">⚠️</div>
+      <div class="tip-text"><strong>The trap:</strong> Unreliable sites are often designed to <em>look</em> professional. Fancy logos, clean layouts, and confident language don't mean the information is true. That's why we stop before getting pulled in.</div>
+    </div>
+
+    <div class="card">
+      <div class="card-label">Record the Source</div>
+      <div class="field">
+        <div class="field-label">📎 URL or website name <span class="req">*</span></div>
+        <div class="field-hint">Paste the link or type the name of the website</div>
+        <input class="text-input" id="f_url" placeholder="e.g. www.example.com/article-title">
+      </div>
+      <div class="field">
+        <div class="field-label">📰 Article or page title <span class="req">*</span></div>
+        <input class="text-input" id="f_title" placeholder="e.g. &quot;New Study Proves Chocolate Cures Everything&quot;">
+      </div>
+      <div class="field">
+        <div class="field-label">✍️ Author (if listed)</div>
+        <input class="text-input" id="f_author" placeholder="e.g. Dr. Jane Smith, or &quot;No author listed&quot;">
+      </div>
+      <div class="field">
+        <div class="field-label">📅 Date published (if listed)</div>
+        <input class="text-input" id="f_date" placeholder="e.g. March 2025, or &quot;No date listed&quot;">
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-label">Quick Gut Check</div>
+      <div class="field">
+        <div class="field-label">🤔 Before looking anything up — what's your first impression?</div>
+        <div class="field-hint">Do you already know this source? Does anything seem off? Be honest.</div>
+        <textarea class="text-input" id="f_gut" placeholder="Write 1–2 sentences about your initial reaction…"></textarea>
+      </div>
+    </div>
+
+    <div class="checklist" id="check1">
+      <div class="check-item" onclick="toggleCheck(this)">
+        <div class="check-box"></div>
+        <div><div class="check-text">I recorded the URL and article title</div></div>
+      </div>
+      <div class="check-item" onclick="toggleCheck(this)">
+        <div class="check-box"></div>
+        <div><div class="check-text">I paused instead of reading the whole article first</div></div>
+      </div>
+      <div class="check-item" onclick="toggleCheck(this)">
+        <div class="check-box"></div>
+        <div><div class="check-text">I wrote my honest first impression</div></div>
+      </div>
+    </div>
+
+    <div class="btn-row">
+      <button class="btn btn-back btn-sm" onclick="goStep(0)">← Back</button>
+      <button class="btn btn-next" onclick="goStep(2)">Next: Investigate →</button>
+    </div>
+  </div>
+
+  <!-- STEP 2: INVESTIGATE -->
+  <div class="step" data-step="2">
+    <div class="step-num-row">
+      <div class="step-circle" style="background:var(--step2);">I</div>
+      <div>
+        <div class="step-badge" style="background:var(--step2);">Step 2 of 4</div>
+        <div class="step-title">🔎 Investigate the Source</div>
+      </div>
+    </div>
+    <div class="step-subtitle">Now leave the page and find out who's behind it. This is the core of lateral reading — open new tabs and search for what <em>others</em> say about this source.</div>
+
+    <div class="tip">
+      <div class="tip-icon">🧠</div>
+      <div class="tip-text"><strong>Think like a detective:</strong> Don't trust what a website says about itself. Instead, search for the website or author's name and look at what <em>independent sources</em> like Wikipedia, news outlets, or fact-checking sites say about them.</div>
+    </div>
+
+    <div class="search-prompt">
+      <p>🔍 Open a new tab and try a search like:</p>
+      <div class="search-example" id="searchSugg1">"example.com" site:wikipedia.org</div>
+      <div class="small">Or search: <em>[website name] + "who runs" OR "funded by" OR "bias"</em></div>
+    </div>
+
+    <div class="card">
+      <div class="card-label">What did you find about the source?</div>
+      <div class="field">
+        <div class="field-label">🏢 Who runs or owns this website/publication?</div>
+        <div class="field-hint">Is it a news organization, a company, a nonprofit, an individual blogger, a government agency?</div>
+        <textarea class="text-input" id="f_who" placeholder="e.g. &quot;It's run by the American Beverage Association, which is a lobbying group for soda companies.&quot;"></textarea>
+      </div>
+      <div class="field">
+        <div class="field-label">🎯 Does this source have a purpose or agenda?</div>
+        <div class="field-hint">Are they trying to sell something, promote a viewpoint, or inform the public?</div>
+        <textarea class="text-input" id="f_agenda" placeholder="e.g. &quot;The site seems designed to promote their product as healthy…&quot;"></textarea>
+      </div>
+      <div class="field">
+        <div class="field-label">📰 What do other sources say about this website or author?</div>
+        <div class="field-hint">Did you find anything on Wikipedia, Media Bias/Fact Check, or major news sites?</div>
+        <textarea class="text-input" id="f_othersay" placeholder="e.g. &quot;Wikipedia says this site has been criticized for publishing misleading health claims…&quot;"></textarea>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-label">Source credibility check</div>
+      <div class="field">
+        <div class="field-label">How credible does the source seem after investigating?</div>
+      </div>
+      <div class="rating-row" id="rating_source">
+        <button class="rating-btn" onclick="setRating('source',1,this)" style="--rc:var(--red);">1</button>
+        <button class="rating-btn" onclick="setRating('source',2,this)" style="--rc:var(--orange);">2</button>
+        <button class="rating-btn" onclick="setRating('source',3,this)" style="--rc:var(--amber);">3</button>
+        <button class="rating-btn" onclick="setRating('source',4,this)" style="--rc:var(--cyan);">4</button>
+        <button class="rating-btn" onclick="setRating('source',5,this)" style="--rc:var(--green);">5</button>
+      </div>
+      <div class="rating-labels"><span>🚩 Not credible</span><span>⚖️ Unsure</span><span>✅ Very credible</span></div>
+    </div>
+
+    <div class="checklist" id="check2">
+      <div class="check-item" onclick="toggleCheck(this)">
+        <div class="check-box"></div>
+        <div><div class="check-text">I opened new tabs (lateral reading!) instead of just reading the site</div></div>
+      </div>
+      <div class="check-item" onclick="toggleCheck(this)">
+        <div class="check-box"></div>
+        <div><div class="check-text">I searched for the website name or author on outside sources</div></div>
+      </div>
+      <div class="check-item" onclick="toggleCheck(this)">
+        <div class="check-box"></div>
+        <div><div class="check-text">I identified who runs the site and whether they have an agenda</div></div>
+      </div>
+    </div>
+
+    <div class="btn-row">
+      <button class="btn btn-back btn-sm" onclick="goStep(1)">← Back</button>
+      <button class="btn btn-next" onclick="goStep(3)">Next: Find Coverage →</button>
+    </div>
+  </div>
+
+  <!-- STEP 3: FIND BETTER COVERAGE -->
+  <div class="step" data-step="3">
+    <div class="step-num-row">
+      <div class="step-circle" style="background:var(--step3);">F</div>
+      <div>
+        <div class="step-badge" style="background:var(--step3);">Step 3 of 4</div>
+        <div class="step-title">📡 Find Better Coverage</div>
+      </div>
+    </div>
+    <div class="step-subtitle">Now search for the <em>claim itself</em> — not the source. See if trusted, established outlets are reporting the same thing. If only sketchy sites cover the story, that's a red flag.</div>
+
+    <div class="tip">
+      <div class="tip-icon">📡</div>
+      <div class="tip-text"><strong>Key question:</strong> If this claim were true, would major news organizations or fact-checkers be reporting on it? Search for the main claim and see who else is covering it — and whether they agree or disagree.</div>
+    </div>
+
+    <div class="card">
+      <div class="card-label">Identify the main claim</div>
+      <div class="field">
+        <div class="field-label">💬 What is the main claim or argument of the article? <span class="req">*</span></div>
+        <div class="field-hint">Write it in one clear sentence</div>
+        <textarea class="text-input" id="f_claim" placeholder="e.g. &quot;The article claims that cell phones cause brain cancer in teenagers.&quot;"></textarea>
+      </div>
+    </div>
+
+    <div class="search-prompt">
+      <p>🔍 Search for the claim itself:</p>
+      <div class="search-example" id="searchSugg2">"cell phones cause brain cancer" fact check</div>
+      <div class="small">Try adding: <em>+ fact check</em>, <em>+ research</em>, or <em>+ snopes</em> to your search</div>
+    </div>
+
+    <div class="card">
+      <div class="card-label">What did other sources say?</div>
+      <div class="field">
+        <div class="field-label">✅ Sources that SUPPORT this claim</div>
+        <div class="field-hint">List any reliable sources that confirm or agree with the claim</div>
+        <textarea class="text-input" id="f_support" placeholder="e.g. &quot;A 2024 BBC article mentions a study with similar findings, but says the evidence is weak…&quot;"></textarea>
+      </div>
+      <div class="field">
+        <div class="field-label">❌ Sources that CONTRADICT this claim</div>
+        <div class="field-hint">List any reliable sources that disagree, debunk, or add context</div>
+        <textarea class="text-input" id="f_contradict" placeholder="e.g. &quot;The WHO says there is no conclusive evidence. Snopes rated a similar claim as 'Mostly False'…&quot;"></textarea>
+      </div>
+      <div class="field">
+        <div class="field-label">🤷 Were you unable to find other coverage?</div>
+        <div class="field-hint">If no one else is reporting this, that itself is important information</div>
+        <textarea class="text-input" id="f_nocoverage" placeholder="e.g. &quot;I couldn't find any major news site reporting on this…&quot;"></textarea>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-label">Coverage verdict</div>
+      <div class="field">
+        <div class="field-label">How well does other coverage support this claim?</div>
+      </div>
+      <div class="rating-row" id="rating_coverage">
+        <button class="rating-btn" onclick="setRating('coverage',1,this)">1</button>
+        <button class="rating-btn" onclick="setRating('coverage',2,this)">2</button>
+        <button class="rating-btn" onclick="setRating('coverage',3,this)">3</button>
+        <button class="rating-btn" onclick="setRating('coverage',4,this)">4</button>
+        <button class="rating-btn" onclick="setRating('coverage',5,this)">5</button>
+      </div>
+      <div class="rating-labels"><span>🚩 No support</span><span>⚖️ Mixed</span><span>✅ Strong support</span></div>
+    </div>
+
+    <div class="checklist" id="check3">
+      <div class="check-item" onclick="toggleCheck(this)">
+        <div class="check-box"></div>
+        <div><div class="check-text">I identified the main claim in my own words</div></div>
+      </div>
+      <div class="check-item" onclick="toggleCheck(this)">
+        <div class="check-box"></div>
+        <div><div class="check-text">I searched for the claim on other sites (not just the original source)</div></div>
+      </div>
+      <div class="check-item" onclick="toggleCheck(this)">
+        <div class="check-box"></div>
+        <div><div class="check-text">I checked at least one fact-checking site (Snopes, PolitiFact, etc.)</div></div>
+      </div>
+    </div>
+
+    <div class="btn-row">
+      <button class="btn btn-back btn-sm" onclick="goStep(2)">← Back</button>
+      <button class="btn btn-next" onclick="goStep(4)">Next: Trace It →</button>
+    </div>
+  </div>
+
+  <!-- STEP 4: TRACE -->
+  <div class="step" data-step="4">
+    <div class="step-num-row">
+      <div class="step-circle" style="background:var(--step4);">T</div>
+      <div>
+        <div class="step-badge" style="background:var(--step4);">Step 4 of 4</div>
+        <div class="step-title">🔗 Trace Claims to the Original</div>
+      </div>
+    </div>
+    <div class="step-subtitle">Many articles reference studies, quotes, or data — but twist them or take them out of context. Your job is to find the <em>original source</em> and see if it actually says what the article claims.</div>
+
+    <div class="tip">
+      <div class="tip-icon">🔗</div>
+      <div class="tip-text"><strong>Follow the chain:</strong> If an article says "A new study shows…" — find that study. If it says "Experts say…" — find who said it and the full quote. The original source often tells a very different story than the article claims.</div>
+    </div>
+
+    <div class="card">
+      <div class="card-label">Trace the evidence</div>
+      <div class="field">
+        <div class="field-label">📊 Does the article cite a study, report, data, or expert quote?</div>
+        <textarea class="text-input" id="f_cites" placeholder="e.g. &quot;It references a 2024 study from Harvard, and a quote from Dr. Johnson…&quot;"></textarea>
+      </div>
+      <div class="field">
+        <div class="field-label">🔗 Were you able to find the original source?</div>
+        <div class="field-hint">Did the article link to it? Could you find it by searching?</div>
+        <textarea class="text-input" id="f_original" placeholder="e.g. &quot;I found the Harvard study — it actually says the results were inconclusive, not definitive like the article claims…&quot;"></textarea>
+      </div>
+      <div class="field">
+        <div class="field-label">⚖️ Does the original source match what the article says?</div>
+        <textarea class="text-input" id="f_match" placeholder="e.g. &quot;The article exaggerated the findings. The study said 'may be associated with' but the article said 'causes'…&quot;"></textarea>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-label">Red flag checklist</div>
+      <div class="checklist" id="redflags">
+        <div class="check-item" onclick="toggleCheck(this)">
+          <div class="check-box"></div>
+          <div>
+            <div class="check-text">No links to original sources</div>
+            <div class="check-sub">The article makes claims but doesn't let you verify them</div>
+          </div>
+        </div>
+        <div class="check-item" onclick="toggleCheck(this)">
+          <div class="check-box"></div>
+          <div>
+            <div class="check-text">Emotional or sensational language</div>
+            <div class="check-sub">Uses words like "SHOCKING," "They don't want you to know," etc.</div>
+          </div>
+        </div>
+        <div class="check-item" onclick="toggleCheck(this)">
+          <div class="check-box"></div>
+          <div>
+            <div class="check-text">No author or date listed</div>
+            <div class="check-sub">Hard to hold anyone accountable for the information</div>
+          </div>
+        </div>
+        <div class="check-item" onclick="toggleCheck(this)">
+          <div class="check-box"></div>
+          <div>
+            <div class="check-text">Original source says something different</div>
+            <div class="check-sub">The study or quote was twisted, exaggerated, or taken out of context</div>
+          </div>
+        </div>
+        <div class="check-item" onclick="toggleCheck(this)">
+          <div class="check-box"></div>
+          <div>
+            <div class="check-text">Only one side of the story is presented</div>
+            <div class="check-sub">No opposing viewpoints, expert disagreements, or nuance</div>
+          </div>
+        </div>
+        <div class="check-item" onclick="toggleCheck(this)">
+          <div class="check-box"></div>
+          <div>
+            <div class="check-text">The site is trying to sell something</div>
+            <div class="check-sub">Ads, product links, or "sponsored content" mixed with the article</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="btn-row">
+      <button class="btn btn-back btn-sm" onclick="goStep(3)">← Back</button>
+      <button class="btn btn-next" onclick="goStep(5)">Final Verdict →</button>
+    </div>
+  </div>
+
+  <!-- STEP 5: VERDICT -->
+  <div class="step" data-step="5">
+    <div class="step-num-row">
+      <div class="step-circle" style="background:var(--step5);">✓</div>
+      <div>
+        <div class="step-badge" style="background:var(--step5);">Final Step</div>
+        <div class="step-title">⚖️ Your Verdict</div>
+      </div>
+    </div>
+    <div class="step-subtitle">Based on everything you found, make your judgment. There's no single right answer — what matters is that you can <em>explain your reasoning</em> using the evidence you collected.</div>
+
+    <div class="card">
+      <div class="card-label">Overall reliability verdict</div>
+      <div class="verdict-grid" id="verdictGrid">
+        <div class="verdict-card" onclick="setVerdict(this,'trustworthy')">
+          <span class="verdict-emoji">✅</span>
+          <div class="verdict-label" style="color:var(--green);">Trustworthy</div>
+          <div class="verdict-desc">Credible source, claim is well-supported</div>
+        </div>
+        <div class="verdict-card" onclick="setVerdict(this,'use-with-caution')">
+          <span class="verdict-emoji">⚠️</span>
+          <div class="verdict-label" style="color:var(--amber);">Use with Caution</div>
+          <div class="verdict-desc">Some issues, but has useful information</div>
+        </div>
+        <div class="verdict-card" onclick="setVerdict(this,'unreliable')">
+          <span class="verdict-emoji">🚫</span>
+          <div class="verdict-label" style="color:var(--red);">Unreliable</div>
+          <div class="verdict-desc">Major red flags — don't use or share</div>
+        </div>
+        <div class="verdict-card" onclick="setVerdict(this,'needs-more-research')">
+          <span class="verdict-emoji">🔍</span>
+          <div class="verdict-label" style="color:var(--cyan);">Needs More Research</div>
+          <div class="verdict-desc">Not enough info to decide yet</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-label">Explain your reasoning</div>
+      <div class="field">
+        <div class="field-label">📝 Why did you choose this verdict? <span class="req">*</span></div>
+        <div class="field-hint">Use specific evidence from your investigation — what did you find in Steps 2, 3, and 4?</div>
+        <textarea class="text-input" id="f_reasoning" style="min-height:120px;" placeholder="Write 3–5 sentences explaining your verdict. Reference what you found when you investigated the source, searched for other coverage, and traced the claims…"></textarea>
+      </div>
+      <div class="field">
+        <div class="field-label">🎓 What's one thing you learned from this process?</div>
+        <textarea class="text-input" id="f_learned" placeholder="e.g. &quot;I learned that even a professional-looking website can be run by a group with a strong agenda…&quot;"></textarea>
+      </div>
+    </div>
+
+    <div class="green-tip">
+      <div class="tip-icon">🌟</div>
+      <div class="tip-text"><strong>You did it!</strong> You just fact-checked like a professional. The next time you see a claim online, you have the tools to check it before you believe it or share it. Lateral reading gets faster with practice.</div>
+    </div>
+
+    <div class="btn-row">
+      <button class="btn btn-back btn-sm" onclick="goStep(4)">← Back</button>
+      <button class="btn btn-green" onclick="goStep(6)">📋 View My Summary</button>
+    </div>
+  </div>
+
+  <!-- STEP 6: SUMMARY -->
+  <div class="step" data-step="6">
+    <div style="text-align:center;margin-bottom:24px;">
+      <span class="visual-emoji" style="font-size:48px;">📋</span>
+      <div class="step-title">Your Fact-Check Summary</div>
+      <div class="step-subtitle" style="margin-bottom:0;">Here's everything you found, ready to turn in or share.</div>
+    </div>
+
+    <div class="summary-box" id="summaryBox"></div>
+
+    <div class="btn-row" style="justify-content:center;">
+      <button class="btn btn-next btn-sm" onclick="copySummary()">📋 Copy to Clipboard</button>
+      <button class="btn btn-outline btn-sm" onclick="downloadSummary()">⬇️ Download</button>
+      <button class="btn btn-back btn-sm" onclick="goStep(5)">← Edit</button>
+      <button class="btn btn-outline btn-sm" onclick="resetAll()">🔄 Start Over</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const STEP_NAMES = ['Intro','Stop','Investigate','Find Coverage','Trace','Verdict','Summary'];
+const STEP_COLORS = ['var(--accent)','var(--step1)','var(--step2)','var(--step3)','var(--step4)','var(--step5)','var(--green)'];
+let currentStep = 0;
+let ratings = { source: 0, coverage: 0 };
+let verdict = '';
+
+function goStep(n) {
+  currentStep = n;
+  document.querySelectorAll('.step').forEach(s => s.classList.remove('active'));
+  const target = document.querySelector(`.step[data-step="${n}"]`);
+  if (target) target.classList.add('active');
+  updateProgress();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+
+  if (n === 2) updateSearchSugg();
+  if (n === 6) renderSummary();
+}
+
+function updateProgress() {
+  const total = 6;
+  let html = '';
+  for (let i = 0; i <= total; i++) {
+    const cls = i < currentStep ? 'done' : i === currentStep ? 'active' : '';
+    html += `<div class="prog-dot ${cls}"></div>`;
+  }
+  document.getElementById('progSteps').innerHTML = html;
+  document.getElementById('progLabel').textContent = STEP_NAMES[currentStep] || '';
+}
+updateProgress();
+
+function toggleCheck(el) {
+  el.classList.toggle('checked');
+  const box = el.querySelector('.check-box');
+  box.textContent = el.classList.contains('checked') ? '✓' : '';
+}
+
+function setRating(key, val, btn) {
+  ratings[key] = val;
+  const row = btn.parentElement;
+  row.querySelectorAll('.rating-btn').forEach((b, i) => {
+    const colors = ['#ef4444','#f97316','#f59e0b','#06b6d4','#22c55e'];
+    if (i < val) {
+      b.classList.add('sel');
+      b.style.background = colors[i];
+      b.style.borderColor = colors[i];
+      b.style.color = '#fff';
+    } else {
+      b.classList.remove('sel');
+      b.style.background = '';
+      b.style.borderColor = '';
+      b.style.color = '';
+    }
+  });
+}
+
+function setVerdict(el, val) {
+  verdict = val;
+  document.querySelectorAll('.verdict-card').forEach(c => {
+    c.classList.remove('sel');
+    c.style.borderColor = '';
+  });
+  el.classList.add('sel');
+  const colors = { trustworthy: 'var(--green)', 'use-with-caution': 'var(--amber)', unreliable: 'var(--red)', 'needs-more-research': 'var(--cyan)' };
+  el.style.borderColor = colors[val] || 'var(--accent)';
+}
+
+function updateSearchSugg() {
+  const url = document.getElementById('f_url')?.value?.trim();
+  if (url) {
+    const clean = url.replace(/https?:\/\//,'').replace(/\/.*/,'');
+    document.getElementById('searchSugg1').textContent = `"${clean}" site:wikipedia.org`;
+  }
+}
+
+function gv(id) { return document.getElementById(id)?.value?.trim() || ''; }
+
+function getRedFlags() {
+  const items = document.querySelectorAll('#redflags .check-item.checked .check-text');
+  return Array.from(items).map(el => el.textContent);
+}
+
+const VERDICT_LABELS = {
+  trustworthy: '✅ Trustworthy',
+  'use-with-caution': '⚠️ Use with Caution',
+  unreliable: '🚫 Unreliable',
+  'needs-more-research': '🔍 Needs More Research'
+};
+const VERDICT_COLORS = {
+  trustworthy: 'rgba(34,197,94,.15);color:#22c55e',
+  'use-with-caution': 'rgba(245,158,11,.15);color:#f59e0b',
+  unreliable: 'rgba(239,68,68,.15);color:#ef4444',
+  'needs-more-research': 'rgba(6,182,212,.15);color:#06b6d4'
+};
+
+function renderSummary() {
+  const flags = getRedFlags();
+  const flagsHtml = flags.length > 0
+    ? flags.map(f => `<span style="display:inline-block;background:rgba(239,68,68,.1);color:#ef4444;padding:3px 10px;border-radius:6px;font-size:11px;font-weight:700;margin:2px 4px 2px 0;">🚩 ${esc(f)}</span>`).join('')
+    : '<span style="color:var(--dim);font-size:12px;">None checked</span>';
+
+  const verdictTag = verdict
+    ? `<span class="tag" style="background:${VERDICT_COLORS[verdict] || ''}">${VERDICT_LABELS[verdict] || verdict}</span>`
+    : '<span style="color:var(--dim);">Not selected</span>';
+
+  const ratingStars = (val) => {
+    if (!val) return '<span style="color:var(--dim);">Not rated</span>';
+    const colors = ['#ef4444','#f97316','#f59e0b','#06b6d4','#22c55e'];
+    return Array.from({length:5},(_, i) => `<span style="color:${i < val ? colors[i] : 'var(--s2)'}; font-size:16px;">●</span>`).join(' ') + ` <span style="font-weight:800;">${val}/5</span>`;
+  };
+
+  const rows = [
+    ['Source', esc(gv('f_url'))],
+    ['Title', esc(gv('f_title'))],
+    ['Author', esc(gv('f_author')) || '<span style="color:var(--dim);">Not listed</span>'],
+    ['Date', esc(gv('f_date')) || '<span style="color:var(--dim);">Not listed</span>'],
+    ['First Impression', esc(gv('f_gut'))],
+    ['Who Runs It', esc(gv('f_who'))],
+    ['Agenda', esc(gv('f_agenda'))],
+    ['What Others Say', esc(gv('f_othersay'))],
+    ['Source Rating', ratingStars(ratings.source)],
+    ['Main Claim', esc(gv('f_claim'))],
+    ['Supporting Sources', esc(gv('f_support'))],
+    ['Contradicting Sources', esc(gv('f_contradict'))],
+    ['Missing Coverage', esc(gv('f_nocoverage'))],
+    ['Coverage Rating', ratingStars(ratings.coverage)],
+    ['Cites/References', esc(gv('f_cites'))],
+    ['Original Source', esc(gv('f_original'))],
+    ['Source Match', esc(gv('f_match'))],
+    ['Red Flags', flagsHtml],
+    ['Verdict', verdictTag],
+    ['Reasoning', esc(gv('f_reasoning'))],
+    ['What I Learned', esc(gv('f_learned'))]
+  ];
+
+  document.getElementById('summaryBox').innerHTML = rows
+    .filter(([,v]) => v)
+    .map(([label, val]) => `<div class="summary-row"><div class="summary-label">${label}</div><div class="summary-val">${val}</div></div>`)
+    .join('');
+}
+
+function buildText() {
+  const flags = getRedFlags();
+  let t = `LATERAL READING FACT-CHECK\n${'='.repeat(50)}\n\n`;
+  t += `SOURCE: ${gv('f_url')}\n`;
+  t += `TITLE: ${gv('f_title')}\n`;
+  t += `AUTHOR: ${gv('f_author') || 'Not listed'}\n`;
+  t += `DATE: ${gv('f_date') || 'Not listed'}\n\n`;
+  t += `--- STEP 1: STOP ---\n`;
+  t += `First Impression: ${gv('f_gut')}\n\n`;
+  t += `--- STEP 2: INVESTIGATE THE SOURCE ---\n`;
+  t += `Who runs it: ${gv('f_who')}\n`;
+  t += `Agenda: ${gv('f_agenda')}\n`;
+  t += `What others say: ${gv('f_othersay')}\n`;
+  t += `Source credibility: ${ratings.source}/5\n\n`;
+  t += `--- STEP 3: FIND BETTER COVERAGE ---\n`;
+  t += `Main claim: ${gv('f_claim')}\n`;
+  t += `Supporting: ${gv('f_support')}\n`;
+  t += `Contradicting: ${gv('f_contradict')}\n`;
+  t += `Missing coverage: ${gv('f_nocoverage')}\n`;
+  t += `Coverage rating: ${ratings.coverage}/5\n\n`;
+  t += `--- STEP 4: TRACE CLAIMS ---\n`;
+  t += `Cites/References: ${gv('f_cites')}\n`;
+  t += `Original source: ${gv('f_original')}\n`;
+  t += `Source match: ${gv('f_match')}\n`;
+  t += `Red flags: ${flags.length > 0 ? flags.join('; ') : 'None'}\n\n`;
+  t += `--- VERDICT ---\n`;
+  t += `${VERDICT_LABELS[verdict] || 'Not selected'}\n`;
+  t += `Reasoning: ${gv('f_reasoning')}\n`;
+  t += `What I learned: ${gv('f_learned')}\n`;
+  return t;
+}
+
+function copySummary() {
+  const t = buildText();
+  if (navigator.clipboard?.writeText) {
+    navigator.clipboard.writeText(t).then(() => toast('✅ Copied to clipboard!', 'ok')).catch(() => fbCopy(t));
+  } else { fbCopy(t); }
+}
+function fbCopy(t) {
+  const ta = document.createElement('textarea'); ta.value = t;
+  ta.style.cssText = 'position:fixed;left:-9999px;';
+  document.body.appendChild(ta); ta.select();
+  try { document.execCommand('copy'); toast('✅ Copied!', 'ok'); } catch(e) { toast('⚠️ Could not copy', 'warn'); }
+  document.body.removeChild(ta);
+}
+function downloadSummary() {
+  const b = new Blob([buildText()], { type: 'text/plain' });
+  const u = URL.createObjectURL(b);
+  const a = document.createElement('a'); a.href = u;
+  a.download = 'Lateral_Reading_FactCheck.txt';
+  document.body.appendChild(a); a.click();
+  document.body.removeChild(a); URL.revokeObjectURL(u);
+  toast('⬇️ Downloaded!', 'ok');
+}
+
+function resetAll() {
+  document.querySelectorAll('.text-input').forEach(el => el.value = '');
+  document.querySelectorAll('.check-item').forEach(el => { el.classList.remove('checked'); el.querySelector('.check-box').textContent = ''; });
+  document.querySelectorAll('.rating-btn').forEach(b => { b.classList.remove('sel'); b.style.background = ''; b.style.borderColor = ''; b.style.color = ''; });
+  document.querySelectorAll('.verdict-card').forEach(c => { c.classList.remove('sel'); c.style.borderColor = ''; });
+  ratings = { source: 0, coverage: 0 }; verdict = '';
+  goStep(0);
+}
+
+function esc(s) { if (!s) return ''; const d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
+function toast(msg, type) {
+  const t = document.getElementById('toast'); t.textContent = msg;
+  t.className = 'toast ' + (type || 'ok') + ' show';
+  clearTimeout(t._tm); t._tm = setTimeout(() => t.classList.remove('show'), 2500);
+}
+</script>
+</body>
+</html>
